@@ -138,7 +138,13 @@ class Scheduler:
 
     async def _loop(self, source: str) -> None:
         while True:
-            ok = await self.run_once(source)
+            try:
+                ok = await self.run_once(source)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001  例如記錄狀態時 DB 出錯；不能讓排程就此停掉
+                log.exception("scheduler loop error: source=%s", source)
+                ok = False
             delay = next_delay(source, self.clock(), self.settings, ok)
             log.debug("next fetch: source=%s in %.0fs (at %s)", source, delay, iso(self.clock() + timedelta(seconds=delay)))
             await asyncio.sleep(delay)

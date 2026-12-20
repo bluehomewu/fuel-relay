@@ -116,3 +116,32 @@ def test_healthcheck_ping(settings):
 
     asyncio.run(run())
     assert pinged == ["https://hc.test/ping/abc"]
+
+
+def test_loop_survives_internal_errors(settings, monkeypatch):
+    import app.scheduler as sched_mod
+
+    calls = {"n": 0}
+
+    async def run():
+        db = Database(settings.db_path)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))) as client:
+            sched = Scheduler(settings, db, client, lambda: tpe("2026-12-23T10:00:00"))
+
+            async def broken(source):
+                calls["n"] += 1
+                if calls["n"] >= 3:
+                    raise asyncio.CancelledError
+                raise RuntimeError("db is locked")
+
+            monkeypatch.setattr(sched, "run_once", broken)
+            monkeypatch.setattr(sched_mod.asyncio, "sleep", _no_sleep)
+            with pytest.raises(asyncio.CancelledError):
+                await sched._loop("costco")
+
+    asyncio.run(run())
+    assert calls["n"] == 3
+
+
+async def _no_sleep(_delay):
+    return None
