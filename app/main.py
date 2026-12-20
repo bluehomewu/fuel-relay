@@ -15,7 +15,7 @@ from .config import Settings, load_settings
 from .db import Database
 from .ratelimit import RateLimitMiddleware
 from .scheduler import Scheduler
-from .timeutil import now_tpe
+from .timeutil import TPE, now_tpe
 
 DESCRIPTION = """
 台灣油價中轉服務：彙整經濟部能源署（中油、台塑化）、台灣中油開放資料、好市多官網的油價。
@@ -70,6 +70,8 @@ def _setup_logging() -> Settings:
         level=settings.log_level.upper(),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    # 容器內是 UTC 且沒有 tzdata；log 時間固定用台北時間，方便和資料對照
+    logging.Formatter.converter = staticmethod(lambda ts: datetime.fromtimestamp(ts, TPE).timetuple())
     logging.getLogger("httpx").setLevel(logging.WARNING)
     return settings
 
