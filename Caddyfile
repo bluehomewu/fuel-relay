@@ -1,4 +1,6 @@
 {
+	# ACME 帳號 email（憑證到期等通知）。加引號：ACME_EMAIL 為空時等同不設定，Caddy 仍可啟動
+	email "{$ACME_EMAIL}"
 	# 只用 TCP（HTTP/1.1、HTTP/2），防火牆不必另外開 UDP 443
 	servers {
 		protocols h1 h2
