@@ -1,0 +1,46 @@
+name: fuel-relay
+
+services:
+  fuel-relay:
+    build: .
+    image: fuel-relay:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /data/fuel.db
+    volumes:
+      - relay-data:/data
+    # 不對外開 port，只讓 Caddy 從內部網路連
+    expose:
+      - "8000"
+    mem_limit: 160m
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - fuel-relay
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      FUEL_DOMAIN: ${FUEL_DOMAIN:-fuel.edwardwu23.com}
+      GOMEMLIMIT: 48MiB
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 64m
+    logging: *logging
+
+volumes:
+  relay-data:
+  caddy-data:
+  caddy-config:

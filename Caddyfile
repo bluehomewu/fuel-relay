@@ -1,0 +1,12 @@
+{
+	# 只用 TCP（HTTP/1.1、HTTP/2），防火牆不必另外開 UDP 443
+	servers {
+		protocols h1 h2
+	}
+}
+
+# FUEL_DOMAIN=localhost 時，Caddy 會自動改用內部 CA（等同 tls internal），方便本機測試
+{$FUEL_DOMAIN:fuel.edwardwu23.com} {
+	encode gzip
+	reverse_proxy fuel-relay:8000
+}
