@@ -69,6 +69,18 @@ def test_moeaea_null_is_skipped_not_zero():
     assert all(r.price > 0 for r in records)
 
 
+def test_moeaea_duplicate_dates(caplog):
+    payload = load_fixture("moeaea_null.json")
+    rows = payload["data"]["gasoline"]
+    rows.insert(2, dict(rows[1]))  # 內容相同的重複列 → 靜默略過
+    conflict = dict(rows[1], A95=99.9)
+    rows.insert(2, conflict)  # 價格不同的重複列 → 保留第一筆並警告
+    records = moeaea.parse(payload)
+    assert len(records) == 22
+    assert by_key(records)[("cpc", "", "95", "2026-12-21T00:00:00+08:00")] == 32.7
+    assert "conflicting duplicate" in caplog.text
+
+
 def test_moeaea_res_not_01_raises_with_msg():
     with pytest.raises(SourceError, match="查詢區間錯誤"):
         moeaea.parse(load_fixture("moeaea_error.json"))

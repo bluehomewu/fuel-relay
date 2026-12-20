@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
@@ -108,7 +109,7 @@ class Scheduler:
 
     async def run_once(self, source: str) -> bool:
         """執行一次抓取；任何例外都只會影響這個來源。回傳是否成功。"""
-        started = self.clock()
+        started = time.monotonic()
         try:
             changed = await self.jobs[source]()
         except asyncio.CancelledError:
@@ -120,8 +121,8 @@ class Scheduler:
             return False
         self.db.mark_success(source, self.clock())
         log.info(
-            "fetch ok: source=%s changed=%d elapsed=%.1fs",
-            source, changed, (self.clock() - started).total_seconds(),
+            "fetch ok: source=%s changed=%d elapsed=%.2fs",
+            source, changed, time.monotonic() - started,
         )
         await self._ping()
         return True

@@ -53,6 +53,7 @@ def parse(payload: object) -> list[PriceRecord]:
         raise SchemaError("moeaea: 'data.gasoline' is empty")
 
     records: list[PriceRecord] = []
+    seen: dict[tuple, float] = {}
     for i, row in enumerate(rows):
         where = f"moeaea row {i}"
         if not isinstance(row, dict):
@@ -75,6 +76,14 @@ def parse(payload: object) -> list[PriceRecord]:
                 price = parse_number(row[key], f"{where} {key}")
                 if price is None:  # null 是缺值，不是 0
                     continue
+                # 歷史資料裡有重複的日期（實測 2013/11/04 出現 4 次，內容相同）
+                dedup_key = (supplier, fuel, effective_at)
+                if dedup_key in seen:
+                    if seen[dedup_key] != price:
+                        log.warning("moeaea conflicting duplicate kept first: %s %s %s %s vs %s",
+                                    supplier, fuel, effective_at.isoformat(), seen[dedup_key], price)
+                    continue
+                seen[dedup_key] = price
                 records.append(PriceRecord(supplier, "", fuel, price, effective_at, SOURCE))
     if not records:
         raise SchemaError("moeaea: no prices at all in response")
