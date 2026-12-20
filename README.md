@@ -47,6 +47,7 @@ docker compose up -d --build
 ```
 
 - 需要對外開放 TCP 80、443，且網域的 DNS 已指向主機。
+- `ACME_EMAIL` 建議填自己的信箱，用於 Let's Encrypt 帳號與到期通知；留空也能啟動。
 - 本機測試可用 `FUEL_DOMAIN=localhost HTTP_PORT=8080 HTTPS_PORT=8443`，Caddy 會改用內部憑證。
 - uvicorn 必須只跑 1 個 worker（排程在 app 內執行）。
 - 記憶體上限：fuel-relay 160 MB、Caddy 64 MB；實測常駐約 50 MB + 25 MB。
@@ -55,6 +56,10 @@ docker compose up -d --build
 ## 維護
 
 - 狀態：`/healthz` 可看到每個來源最後成功時間、錯誤訊息與連續失敗次數。
+- 監控：在 [healthchecks.io](https://healthchecks.io) 為三個來源各建一個 check，把 ping URL 填進
+  `HEALTHCHECK_PING_URL_MOEAEA`、`HEALTHCHECK_PING_URL_CPC_OPENDATA`、`HEALTHCHECK_PING_URL_COSTCO`。
+  抓取成功時 ping `<URL>`，失敗時 POST `<URL>/fail`（附錯誤摘要）會立即告警。
+  建議的 Period / Grace：能源署與中油 6 小時 / 1 小時，好市多 30 分鐘 / 30 分鐘。
 - Log：`docker compose logs -f fuel-relay`。
 - 上游失效：先用 `scripts/live_check.py` 確認；URL 變更改 `.env`，格式變更再修 parser 並補測試。
 - 備份（WAL 模式請用 SQLite backup API，不要直接複製檔案）：
