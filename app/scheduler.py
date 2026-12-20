@@ -1,0 +1,151 @@
+"""背景排程：每個來源一個 asyncio task，互不影響。
+
+uvicorn 只能跑 1 個 worker，否則同一個排程會被執行好幾次。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
+
+import httpx
+
+from .config import Settings
+from .db import Database
+from .sources import costco, cpc_opendata, moeaea
+from .sources.base import FetchResult
+from .timeutil import iso
+
+log = logging.getLogger(__name__)
+
+# 調價時段：週日 12:00 ～ 週一 02:00（台北時間）。這段期間中油/台塑化會公告下週價格
+ADJUST_SOURCES = frozenset({"moeaea", "cpc_opendata"})
+
+
+def in_adjust_window(now: datetime) -> bool:
+    wd = now.weekday()  # 週一 = 0 … 週日 = 6
+    return (wd == 6 and now.hour >= 12) or (wd == 0 and now.hour < 2)
+
+
+def next_adjust_window_start(now: datetime) -> datetime:
+    days = (6 - now.weekday()) % 7
+    start = (now + timedelta(days=days)).replace(hour=12, minute=0, second=0, microsecond=0)
+    if start <= now:
+        start += timedelta(days=7)
+    return start
+
+
+def next_delay(source: str, now: datetime, settings: Settings, ok: bool) -> float:
+    """下次抓取前要等幾秒。
+
+    - 調價時段內，能源署與中油 openData 改為 ADJUST_WINDOW_INTERVAL。
+    - 平常時段不會睡過調價時段的開始。
+    - 抓取失敗時，最晚 ADJUST_WINDOW_INTERVAL 後再試一次（請求本身已有重試）。
+    """
+    normal = float(settings.interval_for(source))
+    fast = float(settings.adjust_window_interval)
+    if source in ADJUST_SOURCES:
+        if in_adjust_window(now):
+            delay = min(normal, fast)
+        else:
+            delay = min(normal, max(1.0, (next_adjust_window_start(now) - now).total_seconds()))
+    else:
+        delay = normal
+    if not ok:
+        delay = min(delay, fast)
+    return delay
+
+
+class Scheduler:
+    def __init__(self, settings: Settings, db: Database, client: httpx.AsyncClient, clock: Callable[[], datetime]) -> None:
+        self.settings = settings
+        self.db = db
+        self.client = client
+        self.clock = clock
+        self.tasks: list[asyncio.Task] = []
+        # 啟動時資料庫沒有任何中油/台塑化資料 → 能源署先回填歷史
+        self.need_backfill = not db.has_national_prices()
+        self.jobs: dict[str, Callable[[], Awaitable[int]]] = {
+            "moeaea": self.run_moeaea,
+            "cpc_opendata": self.run_cpc_opendata,
+            "costco": self.run_costco,
+        }
+
+    # ---- 各來源 ----
+
+    async def run_moeaea(self) -> int:
+        changed = 0
+        if self.need_backfill:
+            end = self.clock().strftime("%Y/%m/%d")
+            log.info("moeaea backfill start=%s end=%s", self.settings.moeaea_backfill_start, end)
+            result = await moeaea.fetch(self.client, self.settings, self.settings.moeaea_backfill_start, end)
+            changed += self.db.upsert_prices(result.records, self.clock())
+            self.need_backfill = False
+        # 一般抓取（最近約 30 週，含已公告的下週價格）
+        result = await moeaea.fetch(self.client, self.settings)
+        return changed + self.db.upsert_prices(result.records, self.clock())
+
+    async def run_cpc_opendata(self) -> int:
+        result = await cpc_opendata.fetch(self.client, self.settings)
+        return self.db.upsert_prices(result.records, self.clock())
+
+    async def run_costco(self) -> int:
+        now = self.clock()
+        max_age = timedelta(seconds=self.settings.costco_hours_interval)
+
+        def need_hours(station_id: str) -> bool:
+            updated = self.db.hours_updated_at(station_id)
+            return updated is None or now - datetime.fromisoformat(updated) >= max_age
+
+        result: FetchResult = await costco.fetch(self.client, self.settings, now, need_hours)
+        return self.db.record_costco(result, now)
+
+    # ---- 執行框架 ----
+
+    async def run_once(self, source: str) -> bool:
+        """執行一次抓取；任何例外都只會影響這個來源。回傳是否成功。"""
+        started = self.clock()
+        try:
+            changed = await self.jobs[source]()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            err = f"{type(exc).__name__}: {exc}"
+            log.error("fetch failed: source=%s error=%s", source, err)
+            self.db.mark_failure(source, self.clock(), err)
+            return False
+        self.db.mark_success(source, self.clock())
+        log.info(
+            "fetch ok: source=%s changed=%d elapsed=%.1fs",
+            source, changed, (self.clock() - started).total_seconds(),
+        )
+        await self._ping()
+        return True
+
+    async def _ping(self) -> None:
+        url = self.settings.healthcheck_ping_url
+        if not url:
+            return
+        try:
+            await self.client.get(url, timeout=5)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("healthcheck ping failed: %s", exc)
+
+    async def _loop(self, source: str) -> None:
+        while True:
+            ok = await self.run_once(source)
+            delay = next_delay(source, self.clock(), self.settings, ok)
+            log.debug("next fetch: source=%s in %.0fs (at %s)", source, delay, iso(self.clock() + timedelta(seconds=delay)))
+            await asyncio.sleep(delay)
+
+    def start(self) -> None:
+        for source in self.jobs:
+            self.tasks.append(asyncio.create_task(self._loop(source), name=f"fetch-{source}"))
+
+    async def stop(self) -> None:
+        for task in self.tasks:
+            task.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+        self.tasks.clear()

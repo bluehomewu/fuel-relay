@@ -1,0 +1,1087 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "fuel-relay",
+    "description": "\n台灣油價中轉服務：彙整經濟部能源署（中油、台塑化）、台灣中油開放資料、好市多官網的油價。\n\n- 所有時間皆為 ISO 8601（+08:00）。\n- 價格單位：元/公升。油品代碼：`92`、`95`、`98`、`diesel`。\n- 供油商代碼：`cpc`（台灣中油）、`fpcc`（台塑石化）、`costco`（好市多，依賣場）。\n- 每個 IP 每分鐘最多 60 次請求，超過回 429。\n",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/prices": {
+      "get": {
+        "summary": "目前油價總覽（App 主要呼叫這支）",
+        "description": "支援 `If-None-Match`：內容沒變時回 304。回應帶 `Cache-Control: public, max-age=300`。",
+        "operationId": "get_prices_v1_prices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricesResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "內容沒有變動"
+          }
+        }
+      }
+    },
+    "/v1/prices/at": {
+      "get": {
+        "summary": "某時間點的有效價格（新增加油記錄時帶入單價用）",
+        "operationId": "get_price_at_v1_prices_at_get",
+        "parameters": [
+          {
+            "name": "supplier",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cpc",
+                "fpcc",
+                "costco"
+              ],
+              "type": "string",
+              "title": "Supplier"
+            }
+          },
+          {
+            "name": "fuel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "92",
+                "95",
+                "98",
+                "diesel"
+              ],
+              "type": "string",
+              "title": "Fuel"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601，例如 2026-11-03T08:30:00+08:00；沒有時區時視為台北時間",
+              "title": "Time"
+            },
+            "description": "ISO 8601，例如 2026-11-03T08:30:00+08:00；沒有時區時視為台北時間"
+          },
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "supplier=costco 時必填",
+              "title": "Station Id"
+            },
+            "description": "supplier=costco 時必填"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceAtResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "該時間點沒有價格資料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/prices/history": {
+      "get": {
+        "summary": "價格歷史",
+        "description": "`from`、`to` 可給日期（YYYY-MM-DD，`to` 含當天整天）或 ISO 8601 時間（含端點）。",
+        "operationId": "get_history_v1_prices_history_get",
+        "parameters": [
+          {
+            "name": "supplier",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "cpc",
+                "fpcc",
+                "costco"
+              ],
+              "type": "string",
+              "title": "Supplier"
+            }
+          },
+          {
+            "name": "fuel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "92",
+                "95",
+                "98",
+                "diesel"
+              ],
+              "type": "string",
+              "title": "Fuel"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "supplier=costco 時必填",
+              "title": "Station Id"
+            },
+            "description": "supplier=costco 時必填"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stations": {
+      "get": {
+        "summary": "好市多加油站清單",
+        "operationId": "get_stations_v1_stations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "健康檢查",
+        "description": "DB 能連上就回 200；各來源狀態放在 sources。DB 異常回 503。",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CostcoStation": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "observed_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Since",
+            "description": "目前價格首次被觀測到的時間（好市多沒有公告生效時間）"
+          },
+          "prices": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Prices",
+            "description": "油品 → 元/公升。key 為 92、95、98、diesel；缺值的油品不會出現。"
+          },
+          "diff_vs_cpc": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Diff Vs Cpc",
+            "description": "與中油目前牌價的差額（負數 = 比中油便宜）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "lat",
+          "lng",
+          "observed_since",
+          "prices",
+          "diff_vs_cpc"
+        ],
+        "title": "CostcoStation"
+      },
+      "CostcoSupplier": {
+        "properties": {
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/CostcoStation"
+            },
+            "type": "array",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stations"
+        ],
+        "title": "CostcoSupplier"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceHealth"
+            },
+            "type": "object",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "time",
+          "sources"
+        ],
+        "title": "HealthResponse"
+      },
+      "HistoryItem": {
+        "properties": {
+          "effective_at": {
+            "type": "string",
+            "title": "Effective At"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "effective_at",
+          "price",
+          "source"
+        ],
+        "title": "HistoryItem"
+      },
+      "HistoryResponse": {
+        "properties": {
+          "supplier": {
+            "type": "string",
+            "enum": [
+              "cpc",
+              "fpcc",
+              "costco"
+            ],
+            "title": "Supplier"
+          },
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "fuel": {
+            "type": "string",
+            "enum": [
+              "92",
+              "95",
+              "98",
+              "diesel"
+            ],
+            "title": "Fuel"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "依 effective_at 由舊到新"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier",
+          "station_id",
+          "fuel",
+          "items"
+        ],
+        "title": "HistoryResponse"
+      },
+      "NationalSupplier": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricePeriod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "effective_at <= now 中最新的一期；沒有資料時為 null"
+          },
+          "upcoming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricePeriod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "effective_at > now 的下一期（例如週日看得到週一的新價），沒有時為 null"
+          },
+          "change": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Change",
+            "description": "current 減上一期，四捨五入到小數第 2 位；沒有上一期的油品不會出現"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "upcoming",
+          "change"
+        ],
+        "title": "NationalSupplier"
+      },
+      "PriceAtResponse": {
+        "properties": {
+          "supplier": {
+            "type": "string",
+            "enum": [
+              "cpc",
+              "fpcc",
+              "costco"
+            ],
+            "title": "Supplier"
+          },
+          "station_id": {
+            "type": "string",
+            "title": "Station Id",
+            "description": "好市多賣場 name；中油/台塑化為空字串"
+          },
+          "fuel": {
+            "type": "string",
+            "enum": [
+              "92",
+              "95",
+              "98",
+              "diesel"
+            ],
+            "title": "Fuel"
+          },
+          "time": {
+            "type": "string",
+            "title": "Time",
+            "description": "查詢的時間點"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "effective_at": {
+            "type": "string",
+            "title": "Effective At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier",
+          "station_id",
+          "fuel",
+          "time",
+          "price",
+          "effective_at",
+          "source"
+        ],
+        "title": "PriceAtResponse"
+      },
+      "PricePeriod": {
+        "properties": {
+          "effective_at": {
+            "type": "string",
+            "title": "Effective At",
+            "description": "生效時間（ISO 8601，+08:00）"
+          },
+          "prices": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Prices",
+            "description": "油品 → 元/公升。key 為 92、95、98、diesel；缺值的油品不會出現。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "effective_at",
+          "prices"
+        ],
+        "title": "PricePeriod"
+      },
+      "PricesResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "suppliers": {
+            "$ref": "#/components/schemas/Suppliers"
+          },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceState"
+            },
+            "type": "object",
+            "title": "Sources",
+            "description": "key：moeaea、cpc_opendata、costco"
+          },
+          "notice": {
+            "type": "string",
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "suppliers",
+          "sources",
+          "notice"
+        ],
+        "title": "PricesResponse"
+      },
+      "SourceHealth": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "title": "Consecutive Failures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "stale",
+          "last_success_at",
+          "last_failure_at",
+          "last_error",
+          "consecutive_failures"
+        ],
+        "title": "SourceHealth"
+      },
+      "SourceState": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "最近一次抓取是否成功"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "超過預期間隔 3 倍沒有成功抓到資料"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "last_success_at",
+          "stale"
+        ],
+        "title": "SourceState"
+      },
+      "SpecialHours": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "formattedDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatteddate"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "HH:MM（24 小時制）"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close",
+            "description": "HH:MM（24 小時制）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "closed",
+          "open",
+          "close"
+        ],
+        "title": "SpecialHours"
+      },
+      "Station": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "目前是否有加油站（gasTypes 變空或賣場消失時為 false）"
+          },
+          "fuels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fuels"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "lat",
+          "lng",
+          "active",
+          "fuels",
+          "hours",
+          "updated_at"
+        ],
+        "title": "Station"
+      },
+      "StationHours": {
+        "properties": {
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyHours"
+            },
+            "type": "array",
+            "title": "Weekly"
+          },
+          "special": {
+            "items": {
+              "$ref": "#/components/schemas/SpecialHours"
+            },
+            "type": "array",
+            "title": "Special",
+            "description": "特殊營業日（例如過年），格式依上游而定"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly",
+          "special"
+        ],
+        "title": "StationHours"
+      },
+      "StationsResponse": {
+        "properties": {
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/Station"
+            },
+            "type": "array",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stations"
+        ],
+        "title": "StationsResponse"
+      },
+      "Suppliers": {
+        "properties": {
+          "cpc": {
+            "$ref": "#/components/schemas/NationalSupplier"
+          },
+          "fpcc": {
+            "$ref": "#/components/schemas/NationalSupplier"
+          },
+          "costco": {
+            "$ref": "#/components/schemas/CostcoSupplier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpc",
+          "fpcc",
+          "costco"
+        ],
+        "title": "Suppliers"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeeklyHours": {
+        "properties": {
+          "weekDay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday",
+            "description": "例如 星期日"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "HH:MM（24 小時制）"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close",
+            "description": "HH:MM（24 小時制）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "closed",
+          "open",
+          "close"
+        ],
+        "title": "WeeklyHours"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://fuel.edwardwu23.com"
+    }
+  ]
+}
