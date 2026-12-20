@@ -191,6 +191,28 @@ def test_etag_and_304(env):
     assert r3.status_code == 200 and r3.headers["etag"] != etag
 
 
+def test_utf8_json_and_charset(env):
+    app, client, _, _ = env
+    run_all(app)
+    for path in ("/v1/prices", "/v1/stations", "/healthz"):
+        r = client.get(path)
+        assert r.headers["content-type"] == "application/json; charset=utf-8", path
+        assert b"\\u" not in r.content, path
+    r = client.get("/v1/prices")
+    assert "桃園中壢店".encode() in r.content
+    assert "實際價格以各加油站公告為準".encode() in r.content
+    assert b'":' in r.content and b'": ' not in r.content  # 緊湊格式
+    # ETag / 304 行為不變
+    etag = r.headers["etag"]
+    r304 = client.get("/v1/prices", headers={"If-None-Match": etag})
+    assert r304.status_code == 304 and r304.headers["etag"] == etag
+    # 錯誤回應也一樣
+    err = client.get("/v1/prices/at", params={"supplier": "costco", "fuel": "95", "time": "2026-12-21"})
+    assert err.status_code == 400 and err.headers["content-type"] == "application/json; charset=utf-8"
+    err = client.get("/v1/prices/at", params={"supplier": "x", "fuel": "95", "time": "2026-12-21"})
+    assert err.status_code == 422 and err.headers["content-type"] == "application/json; charset=utf-8"
+
+
 def test_price_at(env):
     app, client, _, _ = env
     run_all(app)
@@ -258,6 +280,7 @@ def test_rate_limit(settings):
         assert [client.get("/v1/stations").status_code for _ in range(4)] == [200, 200, 200, 429]
         r = client.get("/v1/prices")
         assert r.status_code == 429 and int(r.headers["retry-after"]) >= 1
+        assert r.headers["content-type"] == "application/json; charset=utf-8"
         assert client.get("/healthz").status_code == 200
 
 

@@ -8,7 +8,7 @@ import logging
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
 from .config import Settings
 from .db import Database
@@ -22,6 +22,7 @@ from .models import (
     StationsResponse,
     Supplier,
 )
+from .responses import UTF8JSONResponse, dumps
 from .sources.base import FUELS
 from .timeutil import iso, parse_time
 
@@ -123,10 +124,12 @@ def source_states(db: Database, settings: Settings, now: datetime, full: bool = 
 
 
 def _etag(payload: dict) -> str:
-    # generated_at 每次都不同，不列入 hash，否則 ETag 永遠不會命中
-    body = {k: v for k, v in payload.items() if k != "generated_at"}
-    digest = hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
-    return f'W/"{digest}"'
+    """以實際送出的序列化 bytes 計算（同一個 encoder），但不含 generated_at。
+
+    generated_at 每次請求都不同，若列入 hash，ETag 永遠不會命中、也就不會有 304。
+    """
+    body = dumps({k: v for k, v in payload.items() if k != "generated_at"})
+    return f'W/"{hashlib.sha256(body).hexdigest()[:32]}"'
 
 
 def _etag_matches(header: str | None, etag: str) -> bool:
@@ -174,7 +177,7 @@ async def get_prices(request: Request):
     headers = {"ETag": etag, "Cache-Control": "public, max-age=300"}
     if _etag_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
-    return JSONResponse(payload, headers=headers)
+    return UTF8JSONResponse(payload, headers=headers)
 
 
 def _check_station(supplier: str, station_id: str | None) -> str:
@@ -279,5 +282,5 @@ async def healthz(request: Request):
         sources = source_states(db, _settings(request), now, full=True)
     except Exception as exc:  # noqa: BLE001
         log.error("healthz db check failed: %s", exc)
-        return JSONResponse({"detail": "database unavailable"}, status_code=503)
+        return UTF8JSONResponse({"detail": "database unavailable"}, status_code=503)
     return {"status": "ok", "time": iso(now), "sources": sources}

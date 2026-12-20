@@ -8,12 +8,15 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.encoders import jsonable_encoder
 
 from . import api
 from .config import Settings, load_settings
 from .db import Database
 from .ratelimit import RateLimitMiddleware
+from .responses import UTF8JSONResponse
 from .scheduler import Scheduler
 from .timeutil import TPE, now_tpe
 
@@ -56,7 +59,23 @@ def create_app(
             await client.aclose()
             db.close()
 
-    app = FastAPI(title="fuel-relay", version="1.0.0", description=DESCRIPTION, lifespan=lifespan)
+    app = FastAPI(
+        title="fuel-relay",
+        version="1.0.0",
+        description=DESCRIPTION,
+        lifespan=lifespan,
+        default_response_class=UTF8JSONResponse,
+    )
+
+    # 錯誤回應也用同一種 JSON 格式（FastAPI 內建的處理器固定用 JSONResponse）
+    @app.exception_handler(HTTPException)
+    async def http_error(_request: Request, exc: HTTPException):
+        return UTF8JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, exc: RequestValidationError):
+        return UTF8JSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
+
     app.state.settings = settings
     app.state.clock = clock
     app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)

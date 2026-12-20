@@ -44,7 +44,7 @@ class RateLimitMiddleware:
                     "type": "http.response.start",
                     "status": 429,
                     "headers": [
-                        (b"content-type", b"application/json"),
+                        (b"content-type", b"application/json; charset=utf-8"),
                         (b"content-length", str(len(body)).encode()),
                         (b"retry-after", retry_after.encode()),
                     ],
