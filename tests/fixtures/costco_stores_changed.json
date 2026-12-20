@@ -1,0 +1,158 @@
+{
+ "pagination": {
+  "currentPage": 0,
+  "pageSize": 50,
+  "sort": "asc",
+  "totalPages": 1,
+  "totalResults": 14
+ },
+ "stores": [
+  {
+   "displayName": "桃園南崁店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.0546991,
+    "longitude": 121.2822328
+   },
+   "name": "Taoyuan",
+   "warehouseCode": "costcoTaiwanWarehouse003"
+  },
+  {
+   "displayName": "中和店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.002530183949037,
+    "longitude": 121.49222026464224
+   },
+   "name": "Chungho",
+   "warehouseCode": "costcoTaiwanWarehouse886"
+  },
+  {
+   "displayName": "內湖店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.064177240587917,
+    "longitude": 121.57591952843892
+   },
+   "name": "Neihu",
+   "warehouseCode": "costcoTaiwanWarehouse872"
+  },
+  {
+   "displayName": "桃園中壢店",
+   "gasTypes": [
+    {
+     "name": "Diesel",
+     "price": "$ 28.9"
+    },
+    {
+     "name": "95",
+     "price": "$30.1"
+    },
+    {
+     "name": "98",
+     "price": "$31.6"
+    },
+    {
+     "name": "LPG",
+     "price": "$15.0"
+    }
+   ],
+   "geoPoint": {
+    "latitude": 24.9636189,
+    "longitude": 121.1558083
+   },
+   "name": "Chungli",
+   "warehouseCode": "costcoTaiwanWarehouse010"
+  },
+  {
+   "displayName": "汐止店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.05581243576955,
+    "longitude": 121.63360087766928
+   },
+   "name": "Shihchih",
+   "warehouseCode": "costcoTaiwanWarehouse874"
+  },
+  {
+   "displayName": "北投店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.1275267,
+    "longitude": 121.4698778
+   },
+   "name": "Beitou",
+   "warehouseCode": "costcoTaiwanWarehouse009"
+  },
+  {
+   "displayName": "新竹店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 24.793209,
+    "longitude": 121.013193
+   },
+   "name": "Hsinchu",
+   "warehouseCode": "costcoTaiwanWarehouse001"
+  },
+  {
+   "displayName": "嘉義店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 23.501599879590238,
+    "longitude": 120.4500454373932
+   },
+   "name": "Chiayi",
+   "warehouseCode": "costcoTaiwanWarehouse007"
+  },
+  {
+   "displayName": "台南店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 23.010019539799853,
+    "longitude": 120.19357726355115
+   },
+   "name": "Tainan",
+   "warehouseCode": "costcoTaiwanWarehouse008"
+  },
+  {
+   "displayName": "北高雄(大順店)",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 22.656050883906968,
+    "longitude": 120.3072057797101
+   },
+   "name": "Dashun",
+   "warehouseCode": "costcoTaiwanWarehouse002"
+  },
+  {
+   "displayName": "新莊店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 25.02740641907481,
+    "longitude": 121.43420190968318
+   },
+   "name": "Xinzhuang",
+   "warehouseCode": "costcoTaiwanWarehouse011"
+  },
+  {
+   "displayName": "台中店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 24.13291559084887,
+    "longitude": 120.6489843925344
+   },
+   "name": "Taichung",
+   "warehouseCode": "costcoTaiwanWarehouse870"
+  },
+  {
+   "displayName": "新高雄店",
+   "gasTypes": [],
+   "geoPoint": {
+    "latitude": 22.6033,
+    "longitude": 120.2974
+   },
+   "name": "Kaohsiung",
+   "warehouseCode": "costcoTaiwanWarehouse020"
+  }
+ ]
+}

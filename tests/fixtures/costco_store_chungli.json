@@ -1,0 +1,126 @@
+{
+ "name": "Chungli",
+ "displayName": "桃園中壢店",
+ "geoPoint": {
+  "latitude": 24.9636189,
+  "longitude": 121.1558083
+ },
+ "gasTypes": [
+  {
+   "name": "Diesel",
+   "price": "$28.6"
+  },
+  {
+   "name": "95",
+   "price": "$30.1"
+  },
+  {
+   "name": "98",
+   "price": "$31.6"
+  }
+ ],
+ "gasStationHours": {
+  "code": "chungli-gas-station-schedule",
+  "specialDayOpeningList": [],
+  "weekDayOpeningList": [
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期日"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期一"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期二"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期三"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期四"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期五"
+   },
+   {
+    "closingTime": {
+     "formattedHour": "下午 11:00",
+     "hour": 11,
+     "minute": 0
+    },
+    "openingTime": {
+     "formattedHour": "上午 7:00",
+     "hour": 7,
+     "minute": 0
+    },
+    "closed": false,
+    "weekDay": "星期六"
+   }
+  ]
+ }
+}
