@@ -69,7 +69,8 @@ def test_backfill_once_when_db_empty(settings):
 
     asyncio.run(run())
     assert b"2000/01/01" in bodies[0] and b"2026/12/21" in bodies[0]
-    assert all(b"init" in b for b in bodies[1:]) and len(bodies) == 3
+    # 第一輪只回填，第二輪才是一般抓取
+    assert b"init" in bodies[1] and len(bodies) == 2
 
 
 def test_backfill_failure_retries_next_time(settings):

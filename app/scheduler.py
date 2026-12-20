@@ -76,16 +76,18 @@ class Scheduler:
     # ---- 各來源 ----
 
     async def run_moeaea(self) -> int:
-        changed = 0
         if self.need_backfill:
+            # 回填資料量大，這一輪只做回填，不緊接著再打一次（實測連續大查詢會被上游暫時擋下，回 res=00）。
+            # 回填範圍到今天為止；已公告的下週價格由下一輪的一般抓取補上。
             end = self.clock().strftime("%Y/%m/%d")
             log.info("moeaea backfill start=%s end=%s", self.settings.moeaea_backfill_start, end)
             result = await moeaea.fetch(self.client, self.settings, self.settings.moeaea_backfill_start, end)
-            changed += self.db.upsert_prices(result.records, self.clock())
+            changed = self.db.upsert_prices(result.records, self.clock())
             self.need_backfill = False
-        # 一般抓取（最近約 30 週，含已公告的下週價格）
+            return changed
+        # 一般抓取：最近約 30 週，含已公告的下週價格
         result = await moeaea.fetch(self.client, self.settings)
-        return changed + self.db.upsert_prices(result.records, self.clock())
+        return self.db.upsert_prices(result.records, self.clock())
 
     async def run_cpc_opendata(self) -> int:
         result = await cpc_opendata.fetch(self.client, self.settings)
