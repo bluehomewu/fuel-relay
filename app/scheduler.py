@@ -21,6 +21,15 @@ from .timeutil import iso
 
 log = logging.getLogger(__name__)
 
+PING_TIMEOUT = 5.0
+PING_BODY_LIMIT = 1024  # bytes
+
+
+def _truncate_utf8(text: str, limit: int) -> bytes:
+    """截到最多 limit bytes，不切斷多位元組字元。"""
+    return text.encode("utf-8")[:limit].decode("utf-8", "ignore").encode("utf-8")
+
+
 # 調價時段：週日 12:00 ～ 週一 02:00（台北時間）。這段期間中油/台塑化會公告下週價格
 ADJUST_SOURCES = frozenset({"moeaea", "cpc_opendata"})
 
@@ -118,23 +127,38 @@ class Scheduler:
             err = f"{type(exc).__name__}: {exc}"
             log.error("fetch failed: source=%s error=%s", source, err)
             self.db.mark_failure(source, self.clock(), err)
+            await self._ping(source, error=err)
             return False
         self.db.mark_success(source, self.clock())
         log.info(
             "fetch ok: source=%s changed=%d elapsed=%.2fs",
             source, changed, time.monotonic() - started,
         )
-        await self._ping()
+        await self._ping(source)
         return True
 
-    async def _ping(self) -> None:
-        url = self.settings.healthcheck_ping_url
+    async def _ping(self, source: str, error: str | None = None) -> None:
+        """通知 healthchecks.io：成功 GET <URL>；失敗 POST <URL>/fail，body 為錯誤摘要。
+
+        URL 視同機密，log 只記來源名稱與錯誤類型。ping 失敗不影響抓取結果與 source_status。
+        """
+        url = self.settings.ping_url_for(source)
         if not url:
             return
         try:
-            await self.client.get(url, timeout=5)
-        except Exception as exc:  # noqa: BLE001
-            log.warning("healthcheck ping failed: %s", exc)
+            if error is None:
+                resp = await self.client.get(url, timeout=PING_TIMEOUT)
+            else:
+                resp = await self.client.post(
+                    url.rstrip("/") + "/fail",
+                    content=_truncate_utf8(error, PING_BODY_LIMIT),
+                    headers={"Content-Type": "text/plain; charset=utf-8"},
+                    timeout=PING_TIMEOUT,
+                )
+            if resp.status_code >= 400:
+                log.warning("healthcheck ping rejected: source=%s status=%d", source, resp.status_code)
+        except Exception as exc:  # noqa: BLE001  例外訊息可能含 URL，只記類型
+            log.warning("healthcheck ping failed: source=%s error=%s", source, type(exc).__name__)
 
     async def _loop(self, source: str) -> None:
         while True:

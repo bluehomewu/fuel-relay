@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -13,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 
 from . import api
-from .config import Settings, load_settings
+from .config import DEPRECATED_KEYS, Settings, load_settings
 from .db import Database
 from .ratelimit import RateLimitMiddleware
 from .responses import UTF8JSONResponse
@@ -91,7 +92,11 @@ def _setup_logging() -> Settings:
     )
     # 容器內是 UTC 且沒有 tzdata；log 時間固定用台北時間，方便和資料對照
     logging.Formatter.converter = staticmethod(lambda ts: datetime.fromtimestamp(ts, TPE).timetuple())
+    # httpx 的 INFO log 會印出完整 URL（含 healthcheck ping URL），只保留 WARNING 以上
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    for key in DEPRECATED_KEYS:
+        if os.environ.get(key):
+            logging.getLogger(__name__).warning("setting %s is no longer used; see .env.example", key)
     return settings
 
 

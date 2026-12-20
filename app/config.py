@@ -35,7 +35,10 @@ DEFAULTS: dict[str, str] = {
     "ADJUST_WINDOW_INTERVAL": "900",
     "COSTCO_HOURS_INTERVAL": "86400",
     "STALE_FACTOR": "3",
-    "HEALTHCHECK_PING_URL": "",
+    # 各來源各自的 healthchecks.io ping URL：成功 GET <URL>，失敗 POST <URL>/fail。留空不 ping
+    "HEALTHCHECK_PING_URL_MOEAEA": "",
+    "HEALTHCHECK_PING_URL_CPC_OPENDATA": "",
+    "HEALTHCHECK_PING_URL_COSTCO": "",
     # API
     "RATE_LIMIT_PER_MINUTE": "60",
     "LOG_LEVEL": "INFO",
@@ -61,7 +64,9 @@ class Settings:
     adjust_window_interval: int
     costco_hours_interval: int
     stale_factor: float
-    healthcheck_ping_url: str
+    healthcheck_ping_url_moeaea: str
+    healthcheck_ping_url_cpc_opendata: str
+    healthcheck_ping_url_costco: str
     rate_limit_per_minute: int
     log_level: str
 
@@ -72,6 +77,15 @@ class Settings:
             "cpc_opendata": self.cpc_opendata_interval,
             "costco": self.costco_interval,
         }[source]
+
+
+    def ping_url_for(self, source: str) -> str:
+        """該來源的 healthcheck ping URL（視同機密，不要寫進 log 或 API 回應）。"""
+        return getattr(self, f"healthcheck_ping_url_{source}", "")
+
+
+# 已移除、但舊的 .env 可能還留著的設定
+DEPRECATED_KEYS = ("HEALTHCHECK_PING_URL",)
 
 
 def _read_dotenv(path: Path) -> dict[str, str]:
