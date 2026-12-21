@@ -21,6 +21,10 @@
 - 油品：`92`、`95`、`98`、`diesel`；單位：元/公升；時間：ISO 8601（+08:00）。
 - 每個 IP 每分鐘 60 次，超過回 429。
 
+另外提供靜態網頁（不列入 OpenAPI，GET / HEAD 不受限流）：
+
+- `/vehiclelog/privacy/`：愛車日誌 VehicleLog 的隱私權政策，內容在 `app/pages/vehiclelog_privacy.html`。無尾斜線會 301 導向此網址。
+
 ## 開發
 
 需要 Python 3.12。

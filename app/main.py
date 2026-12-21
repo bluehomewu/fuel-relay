@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 
-from . import api
+from . import api, pages
 from .config import DEPRECATED_KEYS, Settings, load_settings
 from .db import Database
 from .ratelimit import RateLimitMiddleware
@@ -81,6 +81,7 @@ def create_app(
     app.state.clock = clock
     app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)
     app.include_router(api.router)
+    app.include_router(pages.build_router())
     return app
 
 

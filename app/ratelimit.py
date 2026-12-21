@@ -10,7 +10,18 @@ import time
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .pages import PAGE_PATHS
+
 EXEMPT_PATHS = frozenset({"/healthz"})
+# 隱私權政策頁：油價 API 用量吃完時仍要能閱讀。只豁免精確路徑的 GET / HEAD
+EXEMPT_PAGE_METHODS = frozenset({"GET", "HEAD"})
+
+
+def _exempt(scope: Scope) -> bool:
+    path = scope["path"]
+    if path in EXEMPT_PATHS:
+        return True
+    return path in PAGE_PATHS and scope.get("method") in EXEMPT_PAGE_METHODS
 
 
 class RateLimitMiddleware:
@@ -22,7 +33,7 @@ class RateLimitMiddleware:
         self.counts: dict[str, int] = {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or self.per_minute <= 0 or scope["path"] in EXEMPT_PATHS:
+        if scope["type"] != "http" or self.per_minute <= 0 or _exempt(scope):
             await self.app(scope, receive, send)
             return
 
