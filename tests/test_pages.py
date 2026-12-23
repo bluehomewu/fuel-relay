@@ -33,7 +33,11 @@ def test_privacy_get(page_env):
     assert 'id="zh-Hant"' in html and 'id="en"' in html
     assert 'href="#zh-Hant"' in html and 'href="#en"' in html
     assert f'href="mailto:{EMAIL}"' in html
-    assert "2026 年 12 月 21 日" in html and "December 21, 2026" in html
+    assert "2026 年 12 月 23 日" in html and "December 23, 2026" in html
+    assert "<h2>支持者方案會保存哪些資料？</h2>" in html
+    assert "<h2>What do supporter plans store?</h2>" in html
+    assert "「更新於」" in html and "「首次觀測於」" in html
+    assert "“Updated”" in html and "“First seen”" in html
     assert "https://developers.google.com/ml-kit/android-data-disclosure" in html
     assert "https://policies.google.com/privacy" in html
     # 不得帶入外部資源或腳本
